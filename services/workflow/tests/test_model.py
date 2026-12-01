@@ -530,13 +530,12 @@ def test_sdk_profile_batch_and_frozen_identity_survive_pg_recovery(
     assert len(requests) == 3
     decision = {**before.values["gate"], "decision": "accept"}
     source = """import json,sys,httpx
-from openai import OpenAI
 from chora_workflow import model
 from chora_workflow.worker import Worker
 from fixtures import FixtureCatalog
-def refuse(request):
+def refuse(self, request, **kwargs):
     raise AssertionError('gate recovery dispatched an SDK request')
-model.OpenAI=lambda **kw:OpenAI(**kw,http_client=httpx.Client(transport=httpx.MockTransport(refuse)))
+httpx.Client.send = refuse
 sdk=model.SDKModel()
 sdk.observation_mode='mock'
 worker=Worker(sys.argv[1],sdk,FixtureCatalog())

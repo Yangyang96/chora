@@ -539,19 +539,16 @@ def test_linked_new_workflow_real_pg_sdk_mock_gate_new_process_and_old_graph_ref
     selected = {**waiting.values["gate"], "decision": decision}
     source = """
 import json, sys, httpx
-from openai import OpenAI
 from chora_workflow import model
 from chora_workflow.worker import Worker
 from fixtures import FixtureCatalog
 
 
-def refuse(request):
+def refuse(self, request, **kwargs):
     raise AssertionError("gate resume dispatched a model request")
 
 
-model.OpenAI = lambda **kw: OpenAI(
-    **kw, http_client=httpx.Client(transport=httpx.MockTransport(refuse))
-)
+httpx.Client.send = refuse
 sdk = model.SDKModel()
 sdk.observation_mode = "mock"
 worker = Worker(sys.argv[1], sdk, FixtureCatalog(), code_revision=sys.argv[4])

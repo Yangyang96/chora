@@ -177,8 +177,9 @@ async function createRoomAndOpenTaskComposer(page: Page) {
 async function assertSingleExecutionProfileSelector(page: Page) {
   const selector = page.getByRole('group', { name: 'Execution environment' })
   await expect(selector).toHaveCount(1)
-  await expect(selector.getByRole('radio')).toHaveCount(2)
-  await expect(selector.getByRole('radio', { name: 'Isolated execution' })).toBeChecked()
+  await expect(selector.getByRole('radio', { disabled: false })).toHaveCount(2)
+  await expect(selector.getByRole('radio', { name: 'Budgeted isolated execution (unavailable)' })).toBeDisabled()
+  await expect(selector.getByRole('radio', { name: 'Isolated execution', exact: true })).toBeChecked()
 }
 
 async function proveTrustedLocalFailsClosed(page: Page) {
@@ -186,7 +187,7 @@ async function proveTrustedLocalFailsClosed(page: Page) {
   const disclosure = page.getByRole('dialog', { name: 'Local execution · No Sandbox' })
   await expect(disclosure).toContainText('There is no Sandbox.')
   await disclosure.getByRole('button', { name: 'Cancel' }).click()
-  await expect(page.getByRole('radio', { name: 'Isolated execution' })).toBeChecked()
+  await expect(page.getByRole('radio', { name: 'Isolated execution', exact: true })).toBeChecked()
   await expect(page.getByRole('radio', { name: 'Local execution · No Sandbox' })).not.toBeChecked()
 }
 
