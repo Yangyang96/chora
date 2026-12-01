@@ -27,7 +27,7 @@ not a remotely exposed authorization boundary.
 | Submit | Persist immutable request and initial state, then claim and invoke. Identical ID/request returns existing state; conflicting reuse rejects. A crash before the first checkpoint retains the original deadline and trace. |
 | Inspect | Read latest graph state and interrupt identity without claiming or requiring model credentials. Missing thread returns empty state. |
 | Resume | Claim a new epoch and validate graph/schema versions and frozen config before any resume write. Persist the exact gate/interrupt/digest/decision command before graph invocation. The first committed command wins; identical retries reuse it, and conflicting or stale requests explicitly reject even before a terminal checkpoint exists. No new budget is granted. |
-| Stop | Persist a stop intent in PG; idempotent. No subsequent operation reservation is accepted. Already reserved work can finish. It does not immediately kill network calls or change a paused checkpoint's displayed status; continuation records `stopped`. |
+| Stop | Persist a stop intent in PG; idempotent. No subsequent operation reservation is accepted. Already reserved work can finish. It does not immediately kill network calls or change a paused checkpoint's displayed status; resuming a stopped review without a decision records `stopped` and preserves the original gate and budget. |
 | ReadEvents | Return checkpointed trace events after a sequence cursor. Events are a state projection; operation receipts may exist before their graph event. No streaming transport/outbox guarantee yet. |
 
 Review nodes have no external effect before `interrupt()`. LangGraph re-enters a

@@ -34,6 +34,31 @@
 刷新待确认页面仍保留同一个 gate。图、样本、预算和操作元数据仅在诊断中展示，主进度显示
 业务状态。
 
+## 从 LangGraph 操作工作流
+
+使用已安装工作流包的 Python 解释器，指定该 Task 所在 Chora 实例的端口。
+每条命令启动一个新的控制图。控制客户端无需研究模型或 PostgreSQL 凭据。
+
+```sh
+python -m chora_workflow.control --port "$PORT" --task "$TASK" --workflow "$WORKFLOW" inspect
+python -m chora_workflow.control --port "$PORT" --task "$TASK" --workflow "$WORKFLOW" cancel
+```
+
+`cancel` 使用工作台的整流程停止接口。Chora 持久化停止意图后，并行关闭研究入口
+和通过 supervisor 停止绑定的 Run。控制图读回工作流、Run 和 Attempt。停止仍在进行时
+返回 `stopping`，清理证据不足时返回 `unresolved`，两侧均已确认才返回 `stopped`。
+
+人工评审退回修改后，使用 `inspect` 读到的 Attempt ID 和 Run 版本，在原 Run 内重试。
+
+```sh
+python -m chora_workflow.control --port "$PORT" --task "$TASK" --workflow "$WORKFLOW" \
+  retry --attempt "$ATTEMPT" --version "$RUN_VERSION" --instructions "按评审要求修改。"
+```
+
+图调用 Chora 的 Run 重试接口，读回的 Attempt 与回执里的后继 Attempt 一致，且已启动或已提交输出，才返回
+`retried`。响应丢失时，可在新进程运行 `inspect`。输出同时给出命令投递结果与已核实的
+Chora 状态。结果不确定或请求被拒绝时，命令以非零状态退出。整条工作流停止后禁止重试。
+
 ## 恢复与边界
 
 Go 权威管理项目/操作者授权、任务快照、人工决定、Run、Attempt、工作区和交付；Python

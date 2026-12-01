@@ -98,7 +98,7 @@ func (server *Server) workflowCommand(w http.ResponseWriter, r *http.Request) {
 	if r.PathValue("action") == "stop" {
 		if err = decodeOptionalJSON(r, &struct{}{}); err == nil {
 			v, err = server.service.StopWorkflow(r.Context(), meta, id, p)
-			if err == nil {
+			if err == nil && v.Status != "stopped" {
 				// Go stop intent is already committed. Deliver independently of the
 				// research dispatch mutex so an in-flight model call cannot hide it.
 				stopErr := server.deliverWorkflowStop(r.Context(), v)
@@ -148,7 +148,7 @@ func (server *Server) deliverWorkflowStop(ctx context.Context, w domain.Workflow
 			} else {
 				err = server.stopWorkflowRun(stopCtx, w)
 				if err == nil {
-					err = server.service.WorkflowPiDispatchQuiescent(stopCtx, w.ID)
+					err = server.service.ConfirmWorkflowCodingStop(stopCtx, w.ID)
 				}
 			}
 			result := "confirmed"

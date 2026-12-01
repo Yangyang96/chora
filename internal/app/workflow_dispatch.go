@@ -65,8 +65,35 @@ func workflowPiDispatchQuiescent(ctx context.Context, r storecontract.Reader, id
 	}
 	return nil
 }
-func (s *Service) WorkflowPiDispatchQuiescent(ctx context.Context, id string) error {
-	return workflowPiDispatchQuiescent(ctx, s.deps.Store.Reader(), id)
+func (s *Service) ConfirmWorkflowCodingStop(ctx context.Context, id string) error {
+	r := s.deps.Store.Reader()
+	w, err := r.GetWorkflow(ctx, id)
+	if err != nil {
+		return err
+	}
+	if !w.StopRequested {
+		return ErrInvalidCommand
+	}
+	if w.RunID.Valid() {
+		attempts, err := r.ListAttemptsForRun(ctx, w.RunID)
+		if err != nil {
+			return err
+		}
+		for _, attempt := range attempts {
+			session, err := r.GetRuntimeSessionForAttempt(ctx, attempt.ID())
+			if errors.Is(err, storecontract.ErrNotFound) && attempt.State() == domain.AttemptStateCancelled {
+				// CancelUnstartedWorkflowRun proved no session existed under the launch lock.
+				continue
+			}
+			if err != nil {
+				return err
+			}
+			if !runtimeSessionFinalizedForRetry(session) {
+				return errors.New("workflow runtime cleanup is unconfirmed")
+			}
+		}
+	}
+	return workflowPiDispatchQuiescent(ctx, r, id)
 }
 
 // Unknown or exhausted provider authority also forbids a successor process;

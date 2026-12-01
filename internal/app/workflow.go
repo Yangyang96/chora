@@ -372,6 +372,11 @@ func (s *Service) MarkWorkflow(ctx context.Context, id, status, reason string) e
 		if w.Status == status && w.Reason == reason {
 			return nil
 		}
+		// A slower delivery may report an earlier uncertainty after both sides
+		// have already confirmed the same permanent stop.
+		if w.StopRequested && w.Status == "stopped" && (status == "unresolved" || status == "stopping") {
+			return nil
+		}
 		if w.StopRequested && status != "stopped" && status != "stopping" && status != "unresolved" {
 			return storecontract.ErrVersionConflict
 		}
@@ -554,6 +559,9 @@ func (s *Service) RecordWorkflowStopResult(ctx context.Context, id, side, result
 		}
 		if !w.StopRequested {
 			return ErrInvalidCommand
+		}
+		if w.Status == "stopped" {
+			return nil
 		}
 		return tx.AppendWorkflowEvent(ctx, id, "stop_result", responseBody(map[string]string{"side": side, "result": result}))
 	})

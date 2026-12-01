@@ -78,6 +78,25 @@ def test_idempotency_stale_decision_stop_and_frozen_config(dsn):
     assert model.calls == 6
 
 
+def test_stopped_review_resumes_without_a_human_decision(dsn):
+    thread = str(uuid4())
+    worker = Worker(dsn, FixtureModel(), FixtureCatalog())
+    waiting = worker.submit(thread, "What is Chora?")
+    with pytest.raises(ValueError, match="review decision required"):
+        worker.resume(thread)
+    worker.stop(thread)
+    fresh = Worker(dsn, FixtureModel(), FixtureCatalog())
+    stopped = fresh.resume(thread)
+    assert not stopped.next and not stopped.interrupts
+    assert stopped.values["status"] == "stopped" and stopped.values["error"] == "cancelled"
+    for key in ("gate", "report", "evidence", "steps", "spent_tokens", "deadline"):
+        assert stopped.values[key] == waiting.values[key]
+    assert fresh.resume(thread).values == stopped.values
+    assert fresh.model.calls == 0
+    with connect(dsn) as conn:
+        assert conn.execute("SELECT count(*) AS n FROM workflow_decisions").fetchone()["n"] == 0
+
+
 class BadModel(FixtureModel):
     def __init__(self, kind):
         super().__init__()

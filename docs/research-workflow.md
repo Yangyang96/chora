@@ -50,6 +50,38 @@ contract. Use **Open coding result** to continue through checks and human review
 Reloading a waiting page preserves the same gate. Diagnostics contain graph,
 sample, budget and operation metadata; normal progress uses business states.
 
+## Control a workflow from LangGraph
+
+Use the installed workflow interpreter and the port of the Chora instance that
+owns the Task. The following commands start a fresh control graph on each call.
+The control client needs no research model or PostgreSQL credentials.
+
+```sh
+python -m chora_workflow.control --port "$PORT" --task "$TASK" --workflow "$WORKFLOW" inspect
+python -m chora_workflow.control --port "$PORT" --task "$TASK" --workflow "$WORKFLOW" cancel
+```
+
+`cancel` submits the same workflow Stop as the workbench. Chora persists the
+intent, then closes research admission and stops the bound Run through its
+supervisor in parallel. The graph reads back the workflow, Run and Attempt. A pending stop
+returns `stopping`. Missing cleanup evidence returns `unresolved`. Only the
+confirmed aggregate returns `stopped`.
+
+After a human review requests changes, use the Attempt ID and Run version
+from `inspect` to retry within the existing Run.
+
+```sh
+python -m chora_workflow.control --port "$PORT" --task "$TASK" --workflow "$WORKFLOW" \
+  retry --attempt "$ATTEMPT" --version "$RUN_VERSION" --instructions "Address the review."
+```
+
+The graph calls the existing Run retry API and returns `retried` when the
+persisted Attempt matches the successor in Chora's reply and has started
+or already submitted its output. A new interpreter
+can call `inspect` after a lost reply. The output includes command delivery
+and the last verified Chora state separately. An unresolved or refused command
+exits with a nonzero status. A permanent workflow Stop closes retry admission.
+
 ## Recovery and boundaries
 
 Go owns the project and actor authorization, task snapshot, decision, Run,

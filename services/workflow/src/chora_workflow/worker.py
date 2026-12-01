@@ -12,7 +12,7 @@ from .checkpoint import FencedSaver
 from .graph import Research, initial_state, frozen_config
 from .protocol import Decision, Limits
 from .observation import Execution, validate_observation
-from .storage import Journal, connect
+from .storage import Journal, Stopped, connect
 
 
 class Worker:
@@ -119,7 +119,8 @@ class Worker:
             # Must precede Command(resume): LangGraph can commit pending resume
             # writes before the review node gets to validate the executable.
             journal = Journal(self.dsn, thread, graph.checkpointer.epoch, self.execution)
-            Research(self.model, self.catalog, journal).validate_frozen(snapshot.values)
+            research = Research(self.model, self.catalog, journal)
+            research.validate_frozen(snapshot.values)
             parsed = Decision.model_validate(decision) if decision is not None else None
             gate = snapshot.values.get("gate")
             bound = journal.decision(gate["gate_id"]) if gate else None
@@ -152,6 +153,14 @@ class Worker:
                 return snapshot
             if snapshot.interrupts:
                 if parsed is None:
+                    try:
+                        journal.check()
+                    except Stopped:
+                        # Complete the paused node under this ownership epoch.
+                        graph.update_state(
+                            config, research.fail(snapshot.values, "cancelled"), as_node="review"
+                        )
+                        return graph.get_state(config)
                     raise ValueError("review decision required")
                 journal.bind_decision(parsed.model_dump(), snapshot.interrupts[0].id)
                 # Bind to the persisted interrupt ID, not a positional anonymous resume.
